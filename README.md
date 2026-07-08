@@ -1,20 +1,19 @@
-# DORCNet for LoViF 2026 Real-World All-in-One Image Restoration
+# DORNet for LoViF 2026 Real-World All-in-One Image Restoration
 
 This repository contains the inference code, model checkpoint, and factsheet for our LoViF 2026 Real-World All-in-One Image Restoration submission.
 
 ## Method
 
-We propose **DORCNet**, a **Degradation-Oriented Routing and Content-Verified Restoration Network** built upon the MIRAGE restoration framework. DORCNet extends MIRAGE with degradation-aware routing, adaptive residual experts, wavelet skip modulation, and DINO-based content verification.
+We propose **DORNet**, a **Degradation-Oriented Residual Network with Semantic Verification** built upon the MIRAGE restoration framework. DORNet formulates all-in-one restoration as degradation-oriented residual correction with semantic verification.
 
 The main components are:
 
-- **MIRAGE Restoration Core (MRC)**: the base restoration backbone.
-- **Degradation Semantic Estimator (DSE)**: estimates degradation category, severity, and restoration-oriented priors.
-- **Spatial Degradation Prior Adapter (SDPA)**: converts image-level degradation priors into spatial feature priors.
+- **MIRAGE Core**: the base restoration backbone.
+- **DSE-Dyn**: estimates degradation category, severity, and restoration-oriented priors.
+- **Spatial Degradation Prior Adapter**: converts image-level degradation priors into spatial feature priors.
 - **Adaptive Degradation Expert Correction (ADEC)**: performs degradation-aware residual correction with shared and specialized experts.
-- **Wavelet Reliability Skip (WRS)**: modulates skip connections in the wavelet domain.
-- **DINO Content Prior Encoder (DCPE)** and **Semantic-Gated Prior Pyramid (SGPP)**: extract and adapt frozen DINO content priors.
-- **Content-Verified Residual Gate (CVRG)**: verifies residual updates with content priors before writing them back.
+- **WaveSkip**: modulates skip connections in the wavelet domain.
+- **CSA-ConvDINO** and **Semantic Feature Verifier**: extract content priors and verify residual updates before writing them back.
 
 ## Included Checkpoints
 
@@ -60,7 +59,7 @@ python scripts/export_codabench_submission.py \
   --device 0 \
   --dse-eval-size 256 \
   --correct-task-from-filename \
-  --description "DORCNet final256 best checkpoint"
+  --description "DORNet final256 best checkpoint"
 ```
 
 ## Training Summary
@@ -84,4 +83,3 @@ File checksums are provided in:
 ```text
 SHA256SUMS.txt
 ```
-

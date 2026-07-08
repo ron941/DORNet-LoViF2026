@@ -23,7 +23,7 @@
 \begin{document}
 
 \title{LoViF 2026 Real-World All-in-One Image Restoration Challenge Factsheet\\
-DORCNet: Degradation-Oriented Routing and Content-Verified Restoration Network}
+DORNet: Degradation-Oriented Residual Network with Semantic Verification}
 
 \author{
 Team Name: \textit{TBD}\\
@@ -51,33 +51,36 @@ Institution: \textit{TBD}\\
 
 \subsection{Overview}
 
-We propose \textbf{DORCNet}, a Degradation-Oriented Routing and
-Content-Verified Restoration Network for the LoViF 2026 real-world all-in-one
-image restoration challenge. Our method is built upon the MIRAGE restoration
-framework and extends it with degradation-aware routing, adaptive residual
-experts, wavelet skip modulation, and DINO-based content verification. The
-network is designed to restore five degradation categories, including blur,
-haze, rain, snow, and low-light, within a unified restoration model.
+We propose \textbf{DORNet}, a unified restoration network for the LoViF 2026
+Real-World All-in-One Image Restoration Challenge. DORNet restores blur, haze,
+rain, snow, and low-light images using a single trained checkpoint.
+
+The core idea of DORNet is to formulate all-in-one restoration as
+degradation-oriented residual correction with semantic verification. A DSE-Dyn
+encoder estimates degradation type, severity, and restoration policy. A
+MIRAGE-style restoration core extracts stable global, local, and channel-wise
+features. An ADEC module performs pixel-wise residual correction through
+shared and specialized residual experts. A frozen CSA-ConvDINO content prior
+verifies whether the predicted residual is consistent with the image content.
+Finally, WaveSkip calibrates encoder skip features in the wavelet domain to
+suppress unreliable high-frequency degradation signals before decoder fusion.
 
 The overall architecture consists of the following components:
 \begin{itemize}
-\item \textbf{MIRAGE Restoration Core (MRC)}, which provides the basic
+\item \textbf{MIRAGE Core}, which provides the basic
 global, local, and channel-statistic restoration basis.
-\item \textbf{Degradation Semantic Estimator (DSE)}, which estimates
+\item \textbf{DSE-Dyn}, which estimates
 degradation category, degradation severity, and restoration-oriented latent
 priors from the input low-quality image.
-\item \textbf{Spatial Degradation Prior Adapter (SDPA)}, which converts
+\item \textbf{Spatial Degradation Prior Adapter}, which converts
 image-level degradation priors into spatially adaptive feature priors.
 \item \textbf{Adaptive Degradation Expert Correction (ADEC)}, which performs
 degradation-aware residual correction with shared and specialized experts.
-\item \textbf{Wavelet Reliability Skip (WRS)}, which modulates skip
+\item \textbf{WaveSkip}, which modulates skip
 connections in the wavelet domain.
-\item \textbf{DINO Content Prior Encoder (DCPE)} and
-\textbf{Semantic-Gated Prior Pyramid (SGPP)}, which extract and adapt
-multi-scale semantic content priors.
-\item \textbf{Content-Verified Residual Gate (CVRG)}, which verifies residual
-updates using content priors before writing them back to the restoration
-features.
+\item \textbf{CSA-ConvDINO} and \textbf{Semantic Feature Verifier}, which
+extract semantic content priors and verify residual updates before writing them
+back to the restoration features.
 \end{itemize}
 
 \subsection{MIRAGE Restoration Core}
@@ -85,15 +88,15 @@ features.
 We use MIRAGE as the restoration backbone because of its effective
 decomposition of restoration features into complementary functional branches.
 The backbone models global context, local artifacts, and channel-statistic
-correction. Instead of replacing this stable restoration basis, DORCNet keeps
+correction. Instead of replacing this stable restoration basis, DORNet keeps
 the MIRAGE core and introduces degradation-aware correction modules around the
 latent and decoder stages. This design preserves the general restoration
 ability of the backbone while allowing task-dependent residual correction for
 different degradation types.
 
-\subsection{Degradation Semantic Estimator}
+\subsection{DSE-Dyn}
 
-The \textbf{Degradation Semantic Estimator (DSE)} predicts the degradation
+The \textbf{DSE-Dyn} encoder predicts the degradation
 distribution and severity of the input image. It produces four types of priors:
 class probabilities over the five degradation categories, a degradation
 embedding, a restoration-oriented dynamic embedding, and a scalar severity
@@ -101,12 +104,12 @@ score. These priors are used by later modules to control expert routing,
 residual strength, temperature scaling, and skip-feature reliability.
 
 This design separates degradation understanding from image reconstruction. The
-DSE does not directly produce the restored image; instead, it provides compact
+DSE-Dyn does not directly produce the restored image; instead, it provides compact
 semantic and restoration priors that guide the restoration backbone.
 
 \subsection{Spatial Degradation Prior Adapter}
 
-Since DSE outputs are image-level representations, we introduce the
+Since DSE-Dyn outputs are image-level representations, we introduce the
 \textbf{Spatial Degradation Prior Adapter (SDPA)} to convert global priors into
 spatial feature priors. The degradation embedding, restoration embedding,
 severity score, and degradation probability vector are first transformed into a
@@ -133,10 +136,10 @@ This residual budgeting is important for real-world all-in-one restoration,
 where excessive correction may introduce oversharpening, color shift, or
 content distortion.
 
-\subsection{Wavelet Reliability Skip}
+\subsection{WaveSkip}
 
 We further improve the encoder-decoder skip connections with
-\textbf{Wavelet Reliability Skip (WRS)}. Skip features are decomposed into
+\textbf{WaveSkip}. Skip features are decomposed into
 low-frequency and high-frequency subbands using Haar wavelet decomposition.
 The low-frequency component is refined to preserve structure, while
 high-frequency components are modulated by reliability weights predicted from
@@ -145,22 +148,21 @@ the DSE prior.
 The motivation is that different degradations require different high-frequency
 behavior. Blur restoration often needs stronger high-frequency recovery, while
 rain and snow restoration should avoid passing corrupted streak or particle
-patterns through the skip connection. WRS therefore provides a degradation-aware
+patterns through the skip connection. WaveSkip therefore provides a degradation-aware
 mechanism for controlling detail propagation.
 
-\subsection{DINO Content Prior and Content-Verified Residual Gate}
+\subsection{CSA-ConvDINO and Semantic Feature Verifier}
 
-To improve content preservation, DORCNet uses a frozen DINOv3 ConvNeXt
-backbone as a \textbf{DINO Content Prior Encoder (DCPE)}. The DINO backbone is
-kept frozen and is used only to extract semantic and structural content
-features. We then use lightweight residual adapters and a
-\textbf{Semantic-Gated Prior Pyramid (SGPP)} to align DINO features with the
-multi-scale restoration stages.
+To improve content preservation, DORNet uses a frozen CSA-ConvDINO content
+prior. The DINO backbone is kept frozen and is used only to extract semantic
+and structural content features. We then use lightweight residual adapters and
+a semantic-gated feature pyramid to align DINO features with the multi-scale
+restoration stages.
 
 The content prior is not used as a direct generation branch. Instead, it is
-used by the \textbf{Content-Verified Residual Gate (CVRG)} to verify ADEC
-residual updates. CVRG compares the current restoration feature, the predicted
-residual correction, and the DINO content prior inside local windows. If the
+used by the \textbf{Semantic Feature Verifier} to verify ADEC residual updates.
+The verifier compares the current restoration feature, the predicted residual
+correction, and the CSA-ConvDINO content prior inside local windows. If the
 residual is consistent with the content prior, the gate allows the residual to
 be written back. If there is a semantic or structural conflict, the residual
 write-back strength is reduced. This mechanism helps suppress unstable
@@ -176,25 +178,26 @@ low-light.
 
 \section{Training Settings}
 
-The restoration backbone was initialized from a MIRAGE pretrained checkpoint.
-The model was trained with the AdamW optimizer. We used random crops of size
-$256 \times 256$ and a batch size of 8. Data augmentation included random
-horizontal flip, vertical flip, and rotation.
+We adopted a staged training strategy. The model was first trained on mixed
+paired restoration data to learn general restoration priors, and was then
+fine-tuned on the official LoViF 2026 training set to reduce domain mismatch.
 
-The learning rate followed a warmup cosine schedule. The peak learning rate in
-the final fine-tuning stage was approximately $2 \times 10^{-6}$ and decayed to
-approximately $3 \times 10^{-7}$. The complete training process used roughly
-300K optimization iterations.
+We used AdamW optimizer with cosine learning rate decay. The total training
+length was 300,000 iterations. The learning rate was set between
+$2 \times 10^{-4}$ and $2 \times 10^{-5}$ depending on the training stage. The
+batch size was 8, and the crop size was $256 \times 256$. We used random crop,
+horizontal and vertical flip, and rotation as data augmentation. The training
+objective consisted of L1 reconstruction loss and FFT loss.
 
-The main objective was L1 reconstruction loss. We also used FFT loss and SSIM
-loss with small weights as auxiliary losses.
+The final submission uses one trained DORNet checkpoint for all degradation
+types.
 
 \section{Experimental Results}
 
 Our final CodaBench testing score was \textbf{TBD}. Compared with the original
-MIRAGE baseline under our local evaluation setting, DORCNet obtained stronger
+MIRAGE baseline under our local evaluation setting, DORNet obtained stronger
 restoration performance, especially after introducing degradation-aware expert
-correction and DINO-based content verification.
+correction and semantic feature verification.
 
 \section{Ensembles and Fusion Strategies}
 
@@ -204,7 +207,7 @@ Not applicable.
 
 We found that the LoViF real-world all-in-one image restoration setting is
 challenging because different degradations require different restoration
-strengths and different high-frequency handling. The proposed DORCNet
+strengths and different high-frequency handling. The proposed DORNet
 architecture addresses this issue by combining a stable MIRAGE restoration
 core, degradation-aware residual experts, wavelet skip modulation, and
 content-verified residual gating.
