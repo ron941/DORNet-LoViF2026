@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.so
+.DS_Store
+.ipynb_checkpoints/
+
+# Local outputs
+submission/
+analysis_outputs/
+logs/
+runs/
+wandb/
+
+# Keep packaged best submission archive.
+!best_submission/
+!best_submission/*.zip
+
+# Local editor / environment files
+.env
+.venv/
+venv/
+*.swp
+*.swo

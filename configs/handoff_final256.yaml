@@ -1,0 +1,8 @@
+version: 1
+seed: 42
+
+paths:
+  dino: pretrained/dinov3_convnext_large_pretrain_lvd1689m-61fa432d.pth
+
+validation:
+  pad_multiple: 16

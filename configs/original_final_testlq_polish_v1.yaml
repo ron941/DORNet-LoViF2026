@@ -1,0 +1,104 @@
+version: 1
+seed: 42
+dataset_root: /ssd1/ron/AIOR/dataset
+manifest_dir: /ssd1/ron/AIOR/DORCNet_V4_clean/manifests/final_testlq_polish_v1
+output_root: /ssd1/ron/AIOR/DORCNet_V4_clean/train_ckpt/final_testlq_polish_v1
+precision: bf16
+matmul_precision: high
+num_workers: 8
+gradient_clip_norm: 1.0
+min_free_disk_gb: 20
+log_every: 20
+save_every: 1000
+monitor_every: 1000
+selection_every: 2000
+ema_decay: 0.999
+
+paths:
+  v4_checkpoint: checkpoints/dorcnet_v4_best_step19000.ckpt
+  mirage_checkpoint: pretrained/mirage_5deg_small_official.ckpt
+  dse_initial: pretrained/dse_dyn_full_10k_bs128.ckpt
+  csa_initial: pretrained/csa_convdino_large_100k.ckpt
+  dino: pretrained/dinov3_convnext_large_pretrain_lvd1689m-61fa432d.pth
+  dse_stage_a_best: pretrained/dse_v4_multisource_best.ckpt
+  dse_repair: pretrained/dse_v4_testlq256_refresh.ckpt
+  csa_stage_b_best: pretrained/csa_fpn_v4_multisource_best.ckpt
+  csa_repair: pretrained/csa_psa_testlq_refresh.ckpt
+
+validation:
+  require_official_evaluator: false
+  official_evaluator_module: null
+  lpips: true
+  pad_multiple: 16
+
+stages:
+  # Final TestLQ-domain polish.
+  #
+  # Rationale:
+  # - strict25 aligned pseudo pairs are now train-only, not checkpoint-selector.
+  # - precise Lowlight full-res crops and filtered Blur confirmed pairs are
+  #   included, but with bounded source weight to avoid the overfit seen in
+  #   small-scene Blur/Lowlight ablations.
+  # - validation remains the broader copied val_selection from the replay
+  #   manifest, so selection is less biased toward the 25 pseudo pairs.
+  j:
+    name: final_testlq_polish_v1_domainreplay_p256
+    max_steps: 6000
+    patch_size: 256
+    dse_eval_size: 256
+    physical_batch: 8
+    accumulation: 1
+    foundir_variant_stride: 1
+    optimizer:
+      betas: [0.9, 0.99]
+      weight_decay: 0.001
+    schedule:
+      kind: warmup_cosine_tail
+      warmup: 250
+      cosine: 5250
+      tail: 500
+      groups:
+        core: {start: 5.0e-7, peak: 2.0e-6, end: 3.0e-7}
+        v4: {start: 5.0e-7, peak: 2.0e-6, end: 3.0e-7}
+    bucket_weights:
+      Blur: 0.20
+      Haze: 0.20
+      Lowlight: 0.20
+      Rain: 0.20
+      Snow: 0.20
+    class_sources:
+      Blur:
+        pseudo: 0.08
+        testlq_confirmed_blur_proxy: 0.04
+        foundir_confirmed_blur_source: 0.08
+        testlq_near: 0.18
+        challenge: 0.32
+        foundir: 0.25
+        see: 0.05
+      Haze:
+        testlq_near: 0.18
+        challenge: 0.43
+        foundir: 0.22
+        weatherbench: 0.14
+        see: 0.03
+      Lowlight:
+        pseudo: 0.07
+        foundir_fullres_14Lowlight_matched_crop: 0.10
+        foundir_fullres_05Noise_matched_crop: 0.07
+        testlq_near: 0.16
+        challenge: 0.30
+        foundir: 0.28
+        see: 0.02
+      Rain:
+        pseudo: 0.04
+        testlq_near: 0.18
+        challenge: 0.35
+        foundir: 0.28
+        weatherbench: 0.13
+        see: 0.02
+      Snow:
+        testlq_near: 0.18
+        challenge: 0.55
+        weatherbench: 0.27
+    fft_weight: 0.01
+    ssim_weight: 0.01
